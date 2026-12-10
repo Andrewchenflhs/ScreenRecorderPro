@@ -1,0 +1,44 @@
+# Personal recordings, webcam tracks, snapshots & media exports
+Recordings/
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.wav
+*.gif
+Snap_*.png
+
+# Local user settings (contains local paths & device names)
+settings.json
+*.local.json
+
+# Secrets, tokens & credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*secret*
+*credential*
+
+# Python virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+*.log
+*.err
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
