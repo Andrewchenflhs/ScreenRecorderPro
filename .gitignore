@@ -32,6 +32,10 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+bin/
+installer/output/
+*.exe
+*.spec
 .pytest_cache/
 *.log
 *.err

@@ -1,15 +1,55 @@
-"""Persistent application settings for ScreenRecorderPro."""
+"""Persistent application settings & bundled FFmpeg discovery for source and frozen builds."""
 
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+IS_FROZEN = getattr(sys, "frozen", False)
 
-APP_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_OUTPUT_DIR = APP_ROOT / "Recordings"
-CONFIG_FILE = APP_ROOT / "settings.json"
+if IS_FROZEN:
+    APP_ROOT = Path(sys.executable).resolve().parent
+    _APPDATA_BASE = Path(os.environ.get("APPDATA", str(Path.home())))
+    USER_DATA_DIR = _APPDATA_BASE / "ScreenRecorderPro"
+    DEFAULT_OUTPUT_DIR = Path.home() / "Videos" / "ScreenRecorderPro"
+    CONFIG_FILE = USER_DATA_DIR / "settings.json"
+else:
+    APP_ROOT = Path(__file__).resolve().parent.parent
+    USER_DATA_DIR = APP_ROOT
+    DEFAULT_OUTPUT_DIR = APP_ROOT / "Recordings"
+    CONFIG_FILE = APP_ROOT / "settings.json"
+
+
+def _find_bundled_tool(name: str) -> str | None:
+    exe_name = f"{name}.exe" if sys.platform == "win32" else name
+    candidates: list[Path] = []
+    if IS_FROZEN:
+        exe_dir = Path(sys.executable).resolve().parent
+        candidates.append(exe_dir / "bin" / exe_name)
+        candidates.append(exe_dir / exe_name)
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.append(Path(meipass) / "bin" / exe_name)
+            candidates.append(Path(meipass) / exe_name)
+    candidates.append(APP_ROOT / "bin" / exe_name)
+    for cand in candidates:
+        if cand.is_file():
+            return str(cand)
+    return shutil.which(name)
+
+
+def get_ffmpeg_path() -> str | None:
+    """Locate bundled ffmpeg.exe first, falling back to system PATH."""
+    return _find_bundled_tool("ffmpeg")
+
+
+def get_ffprobe_path() -> str | None:
+    """Locate bundled ffprobe.exe first, falling back to system PATH."""
+    return _find_bundled_tool("ffprobe")
 
 
 @dataclass
@@ -55,6 +95,7 @@ class AppConfig:
 
     def save(self) -> None:
         try:
+            CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
             CONFIG_FILE.write_text(
                 json.dumps(asdict(self), ensure_ascii=False, indent=2),
                 encoding="utf-8",

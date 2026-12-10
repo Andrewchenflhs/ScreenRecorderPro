@@ -599,7 +599,46 @@ class ScreenRecorderApp(QObject):
         self.app.quit()
 
 
+def _run_self_test() -> int:
+    """Headless verification mode used after packaging to confirm bundled FFmpeg & libraries."""
+    import subprocess
+    from core.audio_engine import list_audio_devices
+    from core.config import CONFIG_FILE, DEFAULT_OUTPUT_DIR, IS_FROZEN, get_ffmpeg_path
+    from PyQt6.QtMultimedia import QAudioOutput, QMediaPlayer
+
+    ff = get_ffmpeg_path()
+    assert ff, "Bundled ffmpeg.exe not found!"
+    res = subprocess.run(
+        [ff, "-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+         "-i", "testsrc2=size=160x120:rate=24:duration=0.3",
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-fps_mode", "cfr", "-f", "matroska", "NUL"],
+        capture_output=True,
+        timeout=15,
+    )
+    assert res.returncode == 0, f"FFmpeg check failed: {res.stderr}"
+    spks, mics = list_audio_devices()
+    assert QMediaPlayer is not None and QAudioOutput is not None
+    # Write marker report next to temp so windowed exe stdout isn't required
+    report = (
+        f"[SELF-TEST PASS]\n"
+        f"frozen={IS_FROZEN}\n"
+        f"ffmpeg={ff}\n"
+        f"config={CONFIG_FILE}\n"
+        f"output_dir={DEFAULT_OUTPUT_DIR}\n"
+        f"speakers={len(spks)}, mics={len(mics)}\n"
+    )
+    out_flag = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--self-test-out=")), None)
+    if out_flag:
+        Path(out_flag).write_text(report, encoding="utf-8")
+    else:
+        print(report)
+    return 0
+
+
 def main() -> int:
+    if "--self-test" in sys.argv:
+        return _run_self_test()
+
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
     )

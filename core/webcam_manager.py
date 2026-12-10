@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 import threading
@@ -12,6 +11,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 from PyQt6.QtCore import QObject, pyqtSignal
+
+from core.config import get_ffmpeg_path
 
 CREATE_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
@@ -114,7 +115,7 @@ class WebcamManager(QObject):
         """Start recording the uncropped webcam feed to an independent CFR MP4 file."""
         if not self._running:
             return False
-        ffmpeg_bin = shutil.which("ffmpeg")
+        ffmpeg_bin = get_ffmpeg_path()
         if not ffmpeg_bin:
             return False
 

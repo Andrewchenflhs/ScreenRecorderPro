@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -17,7 +18,7 @@ from typing import Callable
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from core.audio_engine import AudioSegmentRecorder
-from core.config import AppConfig
+from core.config import AppConfig, get_ffmpeg_path, get_ffprobe_path
 from core.win32_utils import get_virtual_desktop_physical_bounds
 
 CREATE_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
@@ -35,15 +36,53 @@ class VideoInfo:
     webcam_track: Path | None = None
 
 
+def _probe_with_ffmpeg(path: Path, ffmpeg_bin: str, size_bytes: int, webcam_track: Path | None) -> VideoInfo:
+    """Fallback metadata probe using ffmpeg -i (works without bundling ffprobe.exe)."""
+    duration = 0.0
+    width, height, fps = 0, 0, 30.0
+    has_audio = False
+    try:
+        res = subprocess.run(
+            [ffmpeg_bin, "-hide_banner", "-i", str(path)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+            creationflags=CREATE_NO_WINDOW,
+            timeout=8,
+        )
+        txt = res.stderr or ""
+        m_dur = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", txt)
+        if m_dur:
+            duration = int(m_dur.group(1)) * 3600 + int(m_dur.group(2)) * 60 + float(m_dur.group(3))
+        m_vid = re.search(r"Video:.*?,\s*(\d{2,5})x(\d{2,5})", txt)
+        if m_vid:
+            width, height = int(m_vid.group(1)), int(m_vid.group(2))
+        m_fps = re.search(r"(\d+(?:\.\d+)?)\s*fps", txt)
+        if m_fps:
+            fps = float(m_fps.group(1))
+        if re.search(r"Stream #\d+:\d+.*Audio:", txt):
+            has_audio = True
+    except Exception:
+        pass
+    return VideoInfo(path, duration, width, height, fps, has_audio, size_bytes, webcam_track)
+
+
 def probe_video_info(path: Path) -> VideoInfo:
-    """Query video metadata with ffprobe."""
+    """Query video metadata with ffprobe (or bundled ffmpeg -i fallback)."""
     path = Path(path)
     size_bytes = path.stat().st_size if path.exists() else 0
     webcam_candidate = path.with_name(f"{path.stem}_webcam.mp4")
     webcam_track = webcam_candidate if webcam_candidate.exists() else None
 
-    ffprobe_bin = shutil.which("ffprobe")
-    if not ffprobe_bin or not path.exists():
+    if not path.exists():
+        return VideoInfo(path, 0.0, 0, 0, 30.0, False, size_bytes, webcam_track)
+
+    ffprobe_bin = get_ffprobe_path()
+    if not ffprobe_bin:
+        ffmpeg_bin = get_ffmpeg_path()
+        if ffmpeg_bin:
+            return _probe_with_ffmpeg(path, ffmpeg_bin, size_bytes, webcam_track)
         return VideoInfo(path, 0.0, 0, 0, 30.0, False, size_bytes, webcam_track)
 
     cmd = [
@@ -74,6 +113,9 @@ def probe_video_info(path: Path) -> VideoInfo:
                 has_audio = True
         return VideoInfo(path, duration, width, height, fps, has_audio, size_bytes, webcam_track)
     except Exception:
+        ffmpeg_bin = get_ffmpeg_path()
+        if ffmpeg_bin:
+            return _probe_with_ffmpeg(path, ffmpeg_bin, size_bytes, webcam_track)
         return VideoInfo(path, 0.0, 0, 0, 30.0, False, size_bytes, webcam_track)
 
 
@@ -152,9 +194,9 @@ class ScreenRecorderEngine(QObject):
         if self._state != "idle":
             return False
 
-        ffmpeg_bin = shutil.which("ffmpeg")
+        ffmpeg_bin = get_ffmpeg_path()
         if not ffmpeg_bin:
-            self.error_occurred.emit("找不到 FFmpeg，請確認 ffmpeg 已安裝並在系統 PATH 中。")
+            self.error_occurred.emit("找不到 FFmpeg，請確認程式內建的 bin\\ffmpeg.exe 完整或已安裝 FFmpeg。")
             return False
 
         x, y, w, h = physical_rect
@@ -199,7 +241,7 @@ class ScreenRecorderEngine(QObject):
         return True
 
     def _build_ffmpeg_capture_cmd(self, backend: str, out_mkv: Path) -> list[str]:
-        ffmpeg_bin = shutil.which("ffmpeg") or "ffmpeg"
+        ffmpeg_bin = get_ffmpeg_path() or "ffmpeg"
         x, y, w, h = self._rect
         fps = max(15, int(self.config.fps))
         crf = int(self.config.video_crf)
@@ -376,7 +418,7 @@ class ScreenRecorderEngine(QObject):
                 self.error_occurred.emit("錄影時間過短，未產生有效影片檔案。")
                 return
 
-            ffmpeg_bin = shutil.which("ffmpeg") or "ffmpeg"
+            ffmpeg_bin = get_ffmpeg_path() or "ffmpeg"
             assert self._temp_dir is not None
 
             muxed_parts: list[Path] = []
@@ -456,7 +498,7 @@ def export_edited_video(
     on_progress: Callable[[float], None] | None = None,
 ) -> tuple[bool, str]:
     """Export trimmed / multi-cut video into editing-friendly CFR H.264 + AAC MP4."""
-    ffmpeg_bin = shutil.which("ffmpeg")
+    ffmpeg_bin = get_ffmpeg_path()
     if not ffmpeg_bin:
         return False, "找不到 FFmpeg"
 
@@ -551,7 +593,7 @@ def export_edited_gif(
     on_progress: Callable[[float], None] | None = None,
 ) -> tuple[bool, str]:
     """Export trimmed / multi-cut clip as a crisp palette-optimized GIF."""
-    ffmpeg_bin = shutil.which("ffmpeg")
+    ffmpeg_bin = get_ffmpeg_path()
     if not ffmpeg_bin:
         return False, "找不到 FFmpeg"
 

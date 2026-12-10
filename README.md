@@ -25,7 +25,18 @@
 
 ---
 
-## 系統與相依環境需求
+## 快速安裝（推薦）：直接下載 Windows 安裝檔（免裝 Python 與 FFmpeg）
+
+如果你只想在另一台 Windows 電腦直接使用，**完全不需要安裝 Python、Git 或 FFmpeg**：
+1. 前往本儲存庫的 **[GitHub Releases 頁面](https://github.com/Andrewchenflhs/ScreenRecorderPro/releases/latest)**（私人 Repo 需先登入你的 GitHub 帳號）。
+2. 下載最新版 **`ScreenRecorderPro_Setup_v1.0.0.exe`**。
+3. 雙擊執行安裝精靈（支援繁體中文／簡體中文／English，預設自動建立桌面與開始功能表捷徑）。
+   > 若 Windows SmartScreen 顯示「Windows 已保護您的電腦」，點選「**其他資訊 → 仍要執行**」即可（自製軟體未購買商業憑證屬正常現象）。
+4. 安裝完成後，錄影檔預設會儲存在系統的 `影片\ScreenRecorderPro\`，設定檔儲存在 `%APPDATA%\ScreenRecorderPro\`。
+
+---
+
+## 系統與相依環境需求（從原始碼開發／執行時才需要）
 
 | 項目 | 建議版本 | 說明 |
 | :--- | :--- | :--- |
