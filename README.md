@@ -2,6 +2,10 @@
 
 一款專為 Windows 打造的深色懸浮式螢幕錄影軟體（Python + PyQt6 + FFmpeg），整合 **區域框選**、**可即時拖曳的圓形／方形 Webcam 畫面**、**錄影中即時桌面畫筆標註** 與 **內建影片編輯器**。
 
+> 📖 **完整圖文操作手冊**：請見 [USER_GUIDE.md](USER_GUIDE.md)（含主控列、紅框選取、圓形／方形 Webcam、即時標註畫筆、內建影片編輯器與設定畫面截圖與教學）。
+
+![ScreenRecorder Pro 主控列預覽](docs/images/01_main_bar.png)
+
 ---
 
 ## 核心功能
